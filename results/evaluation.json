@@ -1,0 +1,35 @@
+{
+  "n_patients": 2000,
+  "n_splits": 20,
+  "data": "synthetic",
+  "auc": {
+    "independent": {
+      "T2D": 0.9052,
+      "HTN": 0.7711,
+      "MetS": 0.9218,
+      "CKD": 0.8506
+    },
+    "chain": {
+      "T2D": 0.9052,
+      "HTN": 0.7709,
+      "MetS": 0.9217,
+      "CKD": 0.8508
+    }
+  },
+  "auc_difference_mean": {
+    "T2D": 0.0,
+    "HTN": -0.0002,
+    "MetS": -0.0002,
+    "CKD": 0.0002
+  },
+  "auc_difference_sd": {
+    "T2D": 0.0,
+    "HTN": 0.0019,
+    "MetS": 0.0013,
+    "CKD": 0.0026
+  },
+  "hamming_loss": {
+    "independent": 0.1648,
+    "chain": 0.1644
+  }
+}
