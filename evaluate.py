@@ -22,13 +22,14 @@ from main import DISEASES, FEATURES, XGB_PARAMS
 N_SPLITS = 20
 
 
-def main():
+def evaluate(n_splits=N_SPLITS):
+    """Return the summary, and the AUC differences as [split, disease]."""
     df = generate_cohort(n=2000)
     X, y = df[FEATURES].values, df[DISEASES].values
     k = len(DISEASES)
     auc = {"independent": [], "chain": []}
     ham = {"independent": [], "chain": []}
-    for seed in range(N_SPLITS):
+    for seed in range(n_splits):
         Xa, Xb, ya, yb = train_test_split(X, y, test_size=0.2, random_state=seed,
                                           stratify=y[:, 0])
         model = XGBClassifier(**XGB_PARAMS, random_state=seed)
@@ -43,11 +44,17 @@ def main():
             ham[name].append(hamming_loss(yb, p > 0.5))
     a = {n: np.array(v) for n, v in auc.items()}
     diff = a["chain"] - a["independent"]
-    out = {"n_patients": len(df), "n_splits": N_SPLITS, "data": "synthetic",
+    out = {"n_patients": len(df), "n_splits": n_splits, "data": "synthetic",
            "auc": {n: dict(zip(DISEASES, v.mean(0).round(4).tolist())) for n, v in a.items()},
            "auc_difference_mean": dict(zip(DISEASES, diff.mean(0).round(4).tolist())),
            "auc_difference_sd": dict(zip(DISEASES, diff.std(0, ddof=1).round(4).tolist())),
            "hamming_loss": {n: round(float(np.mean(v)), 4) for n, v in ham.items()}}
+    return out, diff
+
+
+def main():
+    out, diff = evaluate()
+    k = len(DISEASES)
     os.makedirs("results", exist_ok=True)
     with open("results/evaluation.json", "w") as f:
         json.dump(out, f, indent=2)
