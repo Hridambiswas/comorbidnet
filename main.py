@@ -59,13 +59,13 @@ def analyse_correlations(df: pd.DataFrame):
     print(vif_data.to_string(index=False))
 
     label_corr = df[DISEASES].corr()
-    print(f"\n  Label correlation (why single-disease models fail):")
+    print(f"\n  Label correlation:")
     print(label_corr.round(3).to_string())
     return scaler, vif_data, label_corr
 
 
 def baseline_independent(X_train, X_test, y_train, y_test):
-    print("\n[BASELINE] Independent per-disease XGBoost (ignores label correlation)")
+    print("\n[BASELINE] Independent per-disease XGBoost")
     base_preds = np.zeros((len(X_test), len(DISEASES)))
     base_aucs  = []
     for i, disease in enumerate(DISEASES):
@@ -82,7 +82,7 @@ def baseline_independent(X_train, X_test, y_train, y_test):
 
 
 def comorbidnet_chain(X_train, X_test, y_train, y_test):
-    print("\n[COMORBIDNET] Classifier Chain XGBoost (exploits label correlation)")
+    print("\n[COMORBIDNET] Classifier chain, each model also sees the predictions before it")
     base_xgb = XGBClassifier(**XGB_PARAMS, random_state=RANDOM_SEED)
     chain = ClassifierChain(base_xgb, order=[0, 1, 2, 3])
     chain.fit(X_train, y_train)
@@ -126,10 +126,10 @@ def print_comparison(base_aucs, chain_aucs):
     print(f"  {'-'*52}")
     for i, d in enumerate(DISEASES):
         gain = chain_aucs[i] - base_aucs[i]
-        arrow = "▲" if gain > 0 else "▼"
-        print(f"  {d:<10} {base_aucs[i]:>14.4f} {chain_aucs[i]:>16.4f} {arrow}{abs(gain):>6.4f}")
+        print(f"  {d:<10} {base_aucs[i]:>14.4f} {chain_aucs[i]:>16.4f} {gain:>+8.4f}")
     print(f"\n  Mean Baseline AUC   : {np.mean(base_aucs):.4f}")
     print(f"  Mean ComorbidNet AUC: {np.mean(chain_aucs):.4f}")
+    print("  This is one split. evaluate.py averages over 20.")
     print("=" * 65)
 
 
