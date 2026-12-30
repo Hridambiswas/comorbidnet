@@ -17,11 +17,9 @@ from sklearn.multioutput import ClassifierChain
 from xgboost import XGBClassifier
 
 from generate_data import generate_cohort
-from main import DISEASES, FEATURES
+from main import DISEASES, FEATURES, XGB_PARAMS
 
 N_SPLITS = 20
-PARAMS = dict(n_estimators=200, max_depth=4, learning_rate=0.05, subsample=0.8,
-              eval_metric="logloss", verbosity=0)
 
 
 def main():
@@ -33,10 +31,10 @@ def main():
     for seed in range(N_SPLITS):
         Xa, Xb, ya, yb = train_test_split(X, y, test_size=0.2, random_state=seed,
                                           stratify=y[:, 0])
-        model = XGBClassifier(**PARAMS, random_state=seed)
+        model = XGBClassifier(**XGB_PARAMS, random_state=seed)
         proba = {
             "independent": np.column_stack([
-                XGBClassifier(**PARAMS, random_state=seed).fit(Xa, ya[:, i]).predict_proba(Xb)[:, 1]
+                XGBClassifier(**XGB_PARAMS, random_state=seed).fit(Xa, ya[:, i]).predict_proba(Xb)[:, 1]
                 for i in range(k)]),
             "chain": ClassifierChain(model, order=list(range(k))).fit(Xa, ya).predict_proba(Xb),
         }

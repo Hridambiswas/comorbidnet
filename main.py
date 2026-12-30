@@ -26,6 +26,9 @@ FEATURES    = [
     "waist_circumference_cm","smoking","family_history"
 ]
 RANDOM_SEED = 42
+# Both approaches get the same settings, or the comparison would say nothing about the chain.
+XGB_PARAMS  = dict(n_estimators=200, max_depth=4, learning_rate=0.05, subsample=0.8,
+                   eval_metric="logloss", verbosity=0)
 
 
 def load_data():
@@ -66,11 +69,7 @@ def baseline_independent(X_train, X_test, y_train, y_test):
     base_preds = np.zeros((len(X_test), len(DISEASES)))
     base_aucs  = []
     for i, disease in enumerate(DISEASES):
-        clf = XGBClassifier(
-            n_estimators=200, max_depth=4, learning_rate=0.05,
-            subsample=0.8, use_label_encoder=False,
-            eval_metric="logloss", random_state=RANDOM_SEED, verbosity=0
-        )
+        clf = XGBClassifier(**XGB_PARAMS, random_state=RANDOM_SEED)
         clf.fit(X_train, y_train[:, i])
         proba = clf.predict_proba(X_test)[:, 1]
         base_preds[:, i] = (proba > 0.5).astype(int)
@@ -84,13 +83,8 @@ def baseline_independent(X_train, X_test, y_train, y_test):
 
 def comorbidnet_chain(X_train, X_test, y_train, y_test):
     print("\n[COMORBIDNET] Classifier Chain XGBoost (exploits label correlation)")
-    base_xgb = XGBClassifier(
-        n_estimators=300, max_depth=5, learning_rate=0.04,
-        subsample=0.8, colsample_bytree=0.8, gamma=0.1,
-        min_child_weight=3, use_label_encoder=False,
-        eval_metric="logloss", random_state=RANDOM_SEED, verbosity=0
-    )
-    chain = ClassifierChain(base_xgb, order=[0, 1, 2, 3], random_state=RANDOM_SEED)
+    base_xgb = XGBClassifier(**XGB_PARAMS, random_state=RANDOM_SEED)
+    chain = ClassifierChain(base_xgb, order=[0, 1, 2, 3])
     chain.fit(X_train, y_train)
 
     chain_proba = chain.predict_proba(X_test)
