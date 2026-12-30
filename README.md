@@ -35,6 +35,8 @@ python evaluate.py   # the comparison above
 python main.py       # one split, with collinearity checks and SHAP
 ```
 
+The tests need `pip install pytest`, then `pytest`. They run the comparison again and check it against the numbers above.
+
 ## License
 
 [MIT](LICENSE)
