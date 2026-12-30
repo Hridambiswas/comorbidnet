@@ -17,26 +17,25 @@ from sklearn.multioutput import ClassifierChain
 from xgboost import XGBClassifier
 
 from generate_data import generate_cohort
-from main import DISEASES, FEATURES
+from main import DISEASES, FEATURES, XGB_PARAMS
 
 N_SPLITS = 20
-PARAMS = dict(n_estimators=200, max_depth=4, learning_rate=0.05, subsample=0.8,
-              eval_metric="logloss", verbosity=0)
 
 
-def main():
+def evaluate(n_splits=N_SPLITS):
+    """Return the summary, and the AUC differences as [split, disease]."""
     df = generate_cohort(n=2000)
     X, y = df[FEATURES].values, df[DISEASES].values
     k = len(DISEASES)
     auc = {"independent": [], "chain": []}
     ham = {"independent": [], "chain": []}
-    for seed in range(N_SPLITS):
+    for seed in range(n_splits):
         Xa, Xb, ya, yb = train_test_split(X, y, test_size=0.2, random_state=seed,
                                           stratify=y[:, 0])
-        model = XGBClassifier(**PARAMS, random_state=seed)
+        model = XGBClassifier(**XGB_PARAMS, random_state=seed)
         proba = {
             "independent": np.column_stack([
-                XGBClassifier(**PARAMS, random_state=seed).fit(Xa, ya[:, i]).predict_proba(Xb)[:, 1]
+                XGBClassifier(**XGB_PARAMS, random_state=seed).fit(Xa, ya[:, i]).predict_proba(Xb)[:, 1]
                 for i in range(k)]),
             "chain": ClassifierChain(model, order=list(range(k))).fit(Xa, ya).predict_proba(Xb),
         }
@@ -45,11 +44,17 @@ def main():
             ham[name].append(hamming_loss(yb, p > 0.5))
     a = {n: np.array(v) for n, v in auc.items()}
     diff = a["chain"] - a["independent"]
-    out = {"n_patients": len(df), "n_splits": N_SPLITS, "data": "synthetic",
+    out = {"n_patients": len(df), "n_splits": n_splits, "data": "synthetic",
            "auc": {n: dict(zip(DISEASES, v.mean(0).round(4).tolist())) for n, v in a.items()},
            "auc_difference_mean": dict(zip(DISEASES, diff.mean(0).round(4).tolist())),
            "auc_difference_sd": dict(zip(DISEASES, diff.std(0, ddof=1).round(4).tolist())),
            "hamming_loss": {n: round(float(np.mean(v)), 4) for n, v in ham.items()}}
+    return out, diff
+
+
+def main():
+    out, diff = evaluate()
+    k = len(DISEASES)
     os.makedirs("results", exist_ok=True)
     with open("results/evaluation.json", "w") as f:
         json.dump(out, f, indent=2)

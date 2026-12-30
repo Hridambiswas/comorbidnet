@@ -26,6 +26,9 @@ FEATURES    = [
     "waist_circumference_cm","smoking","family_history"
 ]
 RANDOM_SEED = 42
+# Both approaches get the same settings, or the comparison would say nothing about the chain.
+XGB_PARAMS  = dict(n_estimators=200, max_depth=4, learning_rate=0.05, subsample=0.8,
+                   eval_metric="logloss", verbosity=0)
 
 
 def load_data():
@@ -56,21 +59,17 @@ def analyse_correlations(df: pd.DataFrame):
     print(vif_data.to_string(index=False))
 
     label_corr = df[DISEASES].corr()
-    print(f"\n  Label correlation (why single-disease models fail):")
+    print(f"\n  Label correlation:")
     print(label_corr.round(3).to_string())
     return scaler, vif_data, label_corr
 
 
 def baseline_independent(X_train, X_test, y_train, y_test):
-    print("\n[BASELINE] Independent per-disease XGBoost (ignores label correlation)")
+    print("\n[BASELINE] Independent per-disease XGBoost")
     base_preds = np.zeros((len(X_test), len(DISEASES)))
     base_aucs  = []
     for i, disease in enumerate(DISEASES):
-        clf = XGBClassifier(
-            n_estimators=200, max_depth=4, learning_rate=0.05,
-            subsample=0.8, use_label_encoder=False,
-            eval_metric="logloss", random_state=RANDOM_SEED, verbosity=0
-        )
+        clf = XGBClassifier(**XGB_PARAMS, random_state=RANDOM_SEED)
         clf.fit(X_train, y_train[:, i])
         proba = clf.predict_proba(X_test)[:, 1]
         base_preds[:, i] = (proba > 0.5).astype(int)
@@ -83,14 +82,9 @@ def baseline_independent(X_train, X_test, y_train, y_test):
 
 
 def comorbidnet_chain(X_train, X_test, y_train, y_test):
-    print("\n[COMORBIDNET] Classifier Chain XGBoost (exploits label correlation)")
-    base_xgb = XGBClassifier(
-        n_estimators=300, max_depth=5, learning_rate=0.04,
-        subsample=0.8, colsample_bytree=0.8, gamma=0.1,
-        min_child_weight=3, use_label_encoder=False,
-        eval_metric="logloss", random_state=RANDOM_SEED, verbosity=0
-    )
-    chain = ClassifierChain(base_xgb, order=[0, 1, 2, 3], random_state=RANDOM_SEED)
+    print("\n[COMORBIDNET] Classifier chain, each model also sees the predictions before it")
+    base_xgb = XGBClassifier(**XGB_PARAMS, random_state=RANDOM_SEED)
+    chain = ClassifierChain(base_xgb, order=[0, 1, 2, 3])
     chain.fit(X_train, y_train)
 
     chain_proba = chain.predict_proba(X_test)
@@ -132,10 +126,10 @@ def print_comparison(base_aucs, chain_aucs):
     print(f"  {'-'*52}")
     for i, d in enumerate(DISEASES):
         gain = chain_aucs[i] - base_aucs[i]
-        arrow = "▲" if gain > 0 else "▼"
-        print(f"  {d:<10} {base_aucs[i]:>14.4f} {chain_aucs[i]:>16.4f} {arrow}{abs(gain):>6.4f}")
+        print(f"  {d:<10} {base_aucs[i]:>14.4f} {chain_aucs[i]:>16.4f} {gain:>+8.4f}")
     print(f"\n  Mean Baseline AUC   : {np.mean(base_aucs):.4f}")
     print(f"  Mean ComorbidNet AUC: {np.mean(chain_aucs):.4f}")
+    print("  This is one split. evaluate.py averages over 20.")
     print("=" * 65)
 
 

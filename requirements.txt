@@ -1,8 +1,11 @@
 numpy>=1.24.0
 pandas>=1.5.0
 scikit-learn>=1.2.0
-xgboost>=1.7.0
-shap>=0.41.0
+# SHAP before 0.50 can't read models from XGBoost 3.1 or newer, and 0.50 needs Python 3.11
+xgboost>=1.7.0; python_version >= "3.11"
+shap>=0.50.0; python_version >= "3.11"
+xgboost>=1.7.0,<3.1; python_version < "3.11"
+shap>=0.41.0; python_version < "3.11"
 matplotlib>=3.6.0
 seaborn>=0.12.0
 statsmodels>=0.13.0
